@@ -3,14 +3,13 @@
 mail handler unique data handler for kktix csv.
 """
 
+from datetime import datetime
+from html import unescape
+from urllib.request import urlopen
 import argparse
 import json
 import re
 import sys
-from datetime import datetime
-from html import unescape
-from urllib.error import URLError
-from urllib.request import urlopen
 
 from lxml import html
 
@@ -35,7 +34,7 @@ def _collect_sections(root):
 
         content = ''.join(fragments).strip()
         if not content:
-            raise ValueError('Section %s has no content in HTML dump.' % section_id)
+            raise ValueError(f'Section {section_id} has no content in HTML dump.')
 
         sections[section_id] = html.fragment_fromstring(content, create_parent='section')
 
@@ -48,13 +47,13 @@ def _extract_list_value(section_node, label):
         if strong_text != label:
             continue
         text = item.text_content()
-        match = re.search(r'^%s\s*:\s*(.*)$' % re.escape(label), text, re.S)
+        match = re.search(rf'^{re.escape(label)}\s*:\s*(.*)$', text, re.S)
         if match:
             value = unescape(_collapse_spaces(match.group(1)))
             if value:
                 return value
 
-    raise ValueError('Failed to extract %s information from HTML dump.' % label.lower())
+    raise ValueError(f'Failed to extract {label.lower()} information from HTML dump.')
 
 
 def _format_event_date(raw_date):
@@ -81,7 +80,7 @@ def _extract_agenda(section_node):
         time_text = _collapse_spaces(columns[0].text_content())
         desc_text = _collapse_spaces(columns[1].text_content())
         if time_text and desc_text:
-            agenda.append('%s %s' % (time_text, desc_text))
+            agenda.append(f'{time_text} {desc_text}')
 
     if not agenda:
         raise ValueError('Failed to parse agenda from HTML dump.')
@@ -107,7 +106,7 @@ def parse_common_data(event_url):
 
     def require(section_id):
         if section_id not in sections:
-            raise ValueError('Failed to locate section %s in HTML dump.' % section_id)
+            raise ValueError(f'Failed to locate section {section_id} in HTML dump.')
         return sections[section_id]
 
     date_section = require('date')
@@ -139,7 +138,7 @@ def _main():
     try:
         common_data = parse_common_data(args.event_url)
     except ValueError as exc:
-        sys.stderr.write('%s\n' % exc)
+        sys.stderr.write(f'{exc}\n')
         return 1
 
     serialized = json.dumps(common_data, ensure_ascii=False, indent=2)

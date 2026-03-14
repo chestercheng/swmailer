@@ -13,6 +13,7 @@ import json
 import os
 import re
 import subprocess
+import webbrowser
 
 from swmailer.common_data import parse_common_data
 
@@ -41,7 +42,9 @@ def csv_to_json(csv_file_path: str) -> list[dict]:
         reader = csv.DictReader(f)
 
         # Check required columns first
-        missing = [col for col in CSV_REQUIRED_COLUMNS if col not in (reader.fieldnames or [])]
+        missing = [
+            col for col in CSV_REQUIRED_COLUMNS if col not in (reader.fieldnames or [])
+        ]
         if missing:
             raise ValueError(f"Missing required columns: {', '.join(missing)}")
 
@@ -66,9 +69,16 @@ def main():
     receiver_data = {"common_data": {}, "unique_data": []}
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("event_url", help="URL of the sciwork event to extract data from")
+    parser.add_argument(
+        "event_url", help="URL of the sciwork event to extract data from"
+    )
     parser.add_argument("csv_file_path", help="Path to the KKTIX Attendees CSV file")
     parser.add_argument("-t", "--template", help="Path to the mail template file")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Only generate files without sending mails",
+    )
     args = parser.parse_args()
 
     event_url = args.event_url
@@ -105,13 +115,35 @@ def main():
         check=True,
     )
 
+    """ Preview rendered mail content and receivers """
+    if args.dry_run:
+        print(
+            f"Generated mail content and receiver data in '{working_directory_name}' directory:"
+        )
+        print(f"- {MAIL_FILE}: Mail configuration")
+        print(f"- {RECEIVER_FILE}: Receiver data")
+        print("Dry run mode: No mails will be sent.")
+
+        open_mail = input("Do you want to open the generated mail content? (y/n): ").strip().lower()
+        if open_mail == "y":
+            mail_path = Path(working_directory_name, MAIL_FILE)
+            if mail_path.exists():
+                webbrowser.open(mail_path.resolve().as_uri())
+            else:
+                print(f"Mail file '{MAIL_FILE}' not found.")
+        else:
+            print("Mail content skipped.")
+
+        return
+
     """ Send Mail """
-    subprocess.run(
-        ["send_mail", MAIL_FILE],
-        cwd=Path.cwd().joinpath(working_directory_name),
-        env=env,
-        check=True,
-    )
+    if not args.dry_run:
+        subprocess.run(
+            ["send_mail", MAIL_FILE],
+            cwd=Path.cwd().joinpath(working_directory_name),
+            env=env,
+            check=True,
+        )
 
 
 if __name__ == "__main__":
